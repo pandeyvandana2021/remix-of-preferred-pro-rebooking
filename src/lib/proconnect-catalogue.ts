@@ -46,7 +46,7 @@ export const JOURNEYS = {
     otp: "6732",
     alternate: "Arjun",
     expertise: "Men's Grooming Professional",
-    preferredBy: "Preferred by 80+ customers",
+    preferredBy: "Preferred by 100+ customers",
     pronoun: "his",
     completed: "Haircut · Beard trimming",
   },

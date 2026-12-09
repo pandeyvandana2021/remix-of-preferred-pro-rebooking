@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { initialJourney, canAmendServices, validSlots, bookingTotal } from "@/lib/proconnect";
+import {
+  initialJourney,
+  canAmendServices,
+  validSlots,
+  bookingTotal,
+  preferredProStatus,
+  isValidSimulationDay,
+  isValidPreAppointmentLeadHours,
+  canConfirmAdditionalServices,
+} from "@/lib/proconnect";
 import { canSendCheckin, answerCheckin } from "@/lib/proconnect";
 import { canTriggerReminder } from "@/lib/freeze";
 describe("separate ProConnect journeys", () => {
@@ -46,5 +55,33 @@ describe("24-hour check-in", () => {
   });
   it("still need help keeps the concern open and reopens chat", () => {
     expect(answerCheckin(false)).toEqual({ concern: "open", reopenChat: true });
+  });
+});
+
+describe("ProConnect status and manual testing rules", () => {
+  it("shows trusted status only for a saved preference before day 90", () => {
+    expect(preferredProStatus(false, 0)).toBe("pre-save");
+    expect(preferredProStatus(true, 89)).toBe("trusted");
+    expect(preferredProStatus(true, 90)).toBe("pre-save");
+  });
+
+  it("accepts any whole rebooking test day from 1 through 90 inclusive", () => {
+    expect(isValidSimulationDay(1)).toBe(true);
+    expect(isValidSimulationDay(90)).toBe(true);
+    expect(isValidSimulationDay(0)).toBe(false);
+    expect(isValidSimulationDay(91)).toBe(false);
+    expect(isValidSimulationDay(1.5)).toBe(false);
+  });
+
+  it("limits pre-appointment notification tests to 3 through 24 hours", () => {
+    expect(isValidPreAppointmentLeadHours(3)).toBe(true);
+    expect(isValidPreAppointmentLeadHours(24)).toBe(true);
+    expect(isValidPreAppointmentLeadHours(2)).toBe(false);
+    expect(isValidPreAppointmentLeadHours(25)).toBe(false);
+  });
+
+  it("requires a selected service before an explicit service confirmation", () => {
+    expect(canConfirmAdditionalServices([])).toBe(false);
+    expect(canConfirmAdditionalServices(["Classic Facial"])).toBe(true);
   });
 });

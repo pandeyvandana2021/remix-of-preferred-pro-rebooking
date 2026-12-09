@@ -13,6 +13,21 @@ export type Screen =
 export type Choice = "smart" | "pro" | "later";
 export const TIME_WINDOWS = ["9 AM–11 AM", "11 AM–1 PM", "1 PM–3 PM", "3 PM–5 PM", "5 PM–7 PM"];
 export const BOOKING_FEE = 79;
+export const PREFERRED_PRO_AVAILABILITY_MESSAGE =
+  "We'll do our best to prioritise your preferred professional for your next booking, subject to their availability.";
+export type PreferredProStatus = "trusted" | "pre-save";
+export function preferredProStatus(saved: boolean, day: number): PreferredProStatus {
+  return saved && day < 90 ? "trusted" : "pre-save";
+}
+export function isValidSimulationDay(day: number): boolean {
+  return Number.isInteger(day) && day >= 1 && day <= 90;
+}
+export function isValidPreAppointmentLeadHours(hours: number): boolean {
+  return Number.isInteger(hours) && hours >= 3 && hours <= 24;
+}
+export function canConfirmAdditionalServices(selected: readonly string[]): boolean {
+  return selected.length > 0;
+}
 export type Concern = "none" | "open" | "resolved";
 export type ChatMessage = { from: "customer" | "pro"; text: string; time: string };
 export type Preferences = { day: string; time: string; window: string; services: string[] };
