@@ -15,4 +15,13 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // The Bolt preview proxy expects the dev server on $PORT (9091); the Lovable
+    // default of 8080 leaves the preview waiting forever.
+    server: {
+      host: "::",
+      port: Number(process.env.PORT) || 8080,
+      strictPort: true,
+    },
+  },
 });
