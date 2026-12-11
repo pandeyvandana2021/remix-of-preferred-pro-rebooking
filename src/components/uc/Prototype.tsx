@@ -37,6 +37,8 @@ import {
   canSendCheckin,
   answerCheckin,
   concernAfterMessage,
+  PREFERRED_PRO_AVAILABILITY_MESSAGE,
+  preferredProStatus,
 } from "@/lib/proconnect";
 import { JOURNEYS, CATALOGUES, SUPPORT, type Service } from "@/lib/proconnect-catalogue";
 const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
@@ -128,9 +130,13 @@ export function Prototype() {
       checkin: false,
       ...patch,
     }));
-  const openCard = (t: JourneyId, action: "book" | "edit" | "start" | "chat") => {
+  const openCard = (t: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => {
     const st = states[t];
     setJourney(t);
+    if (action === "profile") {
+      patchFor(t, () => ({ screen: "profile", history: [], toast: "" }));
+      return;
+    }
     if (action === "chat") {
       if (st.verified) goFor(t, "chat");
       return;
@@ -262,6 +268,7 @@ export function Prototype() {
           review: 5,
           confirmed: 6,
           chat: 7,
+          profile: 0,
         }[s.screen];
   const enabled = [
     true,
@@ -666,6 +673,25 @@ export function Prototype() {
                       <Cta onClick={home}>Done</Cta>
                     </Footer>
                   </>
+                )}
+                {s.screen === "profile" && (
+                  <ProfileScreen
+                    id={id}
+                    saved={preferredProStatus(s.saved, s.today) === "trusted"}
+                    onBack={() => setJourney(null)}
+                    onBook={() => book()}
+                    onBookWithServices={() =>
+                      go("booking", {
+                        notification: null,
+                        professional: j.name,
+                        bookingServices: [],
+                        slot: "",
+                        mode: "services",
+                        exploreFor: "booking",
+                      })
+                    }
+                    onChat={() => (s.verified ? go("chat") : update({ toast: `Complete a service with ${j.name} to open post-service chat.` }))}
+                  />
                 )}
                 {s.screen === "home" && (
                   <UcHome states={states} active={id} onCard={openCard} onNav={navAction} />
@@ -1280,6 +1306,99 @@ const CATEGORY_TILES: { label: string; id: JourneyId; service: string }[] = [
 ];
 const imageOf = (id: JourneyId, name: string) =>
   CATALOGUES[id].find((x) => x.name === name)?.image ?? "";
+
+function ProfileScreen({
+  id,
+  saved,
+  onBack,
+  onBook,
+  onBookWithServices,
+  onChat,
+}: {
+  id: JourneyId;
+  saved: boolean;
+  onBack: () => void;
+  onBook: () => void;
+  onBookWithServices: () => void;
+  onChat: () => void;
+}) {
+  const professional = JOURNEYS[id];
+  const services = CATALOGUES[id];
+  return (
+    <>
+      <Header title={`${professional.name}'s profile`} onBack={onBack} />
+      <Content>
+        <div className="flex items-center gap-3">
+          <Photo
+            src={professional.portrait}
+            alt={`${professional.name}, ${professional.expertise}`}
+            className="h-24 w-24 shrink-0 rounded-xl"
+          />
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold">{professional.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{professional.expertise}</p>
+            <p className="mt-2 flex items-center gap-1 text-sm font-semibold">
+              <Star className="h-4 w-4 fill-current text-primary" /> {professional.rating} · {professional.reviewCount}
+            </p>
+            <p className="mt-1 flex items-center gap-1 text-xs text-primary">
+              <ShieldCheck className="h-3 w-3" />
+              {saved ? "Your trusted professional" : professional.preferredBy}
+            </p>
+          </div>
+        </div>
+        <Note>{professional.bio}</Note>
+        <section>
+          <h3 className="text-sm font-semibold">Specialties</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {professional.specialties.map((specialty) => (
+              <span key={specialty} className="rounded-full bg-secondary px-3 py-1.5 text-xs">
+                {specialty}
+              </span>
+            ))}
+          </div>
+        </section>
+        <section>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold">Services</h3>
+            <span className="text-xs text-muted-foreground">Sample prices</span>
+          </div>
+          <div className="mt-2 divide-y rounded-lg border px-3">
+            {services.map((service) => (
+              <div key={service.name} className="flex items-center gap-3 py-3">
+                <Photo src={service.image} alt={service.name} className="h-12 w-12 shrink-0 rounded-md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{service.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {service.mins} mins · {rupee(service.price)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <Note>{PREFERRED_PRO_AVAILABILITY_MESSAGE} Saving {professional.name} does not reserve a slot.</Note>
+        <section className="rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">Post-service support</h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Have a question after your session? Chat with {professional.name} after a completed service.
+          </p>
+          <Button variant="outline" className="mt-3 w-full" onClick={onChat}>
+            <MessageCircle /> Chat with {professional.name}
+          </Button>
+        </section>
+      </Content>
+      <Footer>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" className="h-auto min-h-11 whitespace-normal py-2 text-xs" onClick={onBookWithServices}>
+            Choose services
+          </Button>
+          <Cta onClick={onBook}>Book with {professional.name}</Cta>
+        </div>
+      </Footer>
+    </>
+  );
+}
+
 function UcHome({
   states,
   active,
@@ -1288,7 +1407,7 @@ function UcHome({
 }: {
   states: Record<JourneyId, JourneyState>;
   active: JourneyId | null;
-  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat") => void;
+  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => void;
   onNav: (name: string) => void;
 }) {
   const popular = [
@@ -1379,10 +1498,11 @@ function PreferredCard({
 }: {
   id: JourneyId;
   st: JourneyState;
-  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat") => void;
+  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => void;
 }) {
   const j = JOURNEYS[id];
   const saved = st.saved && st.today < 90;
+  const status = preferredProStatus(st.saved, st.today);
   return (
     <div className="rounded-lg border p-3">
       <div className="flex items-center gap-3">
@@ -1401,10 +1521,12 @@ function PreferredCard({
       </div>
       <p className="mt-2 text-xs font-medium">
         {saved
-          ? `Your Preferred Pro · ${90 - st.today} days remaining`
-          : st.saved
-            ? "Preferred Pro period ended"
-            : "Not saved yet · save after your next service"}
+          ? `Your trusted professional · ${90 - st.today} days remaining`
+          : status === "pre-save"
+            ? st.saved
+              ? "Preferred Pro period ended"
+              : j.preferredBy
+            : j.preferredBy}
       </p>
       {saved && (
         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -1428,9 +1550,9 @@ function PreferredCard({
         <Button
           variant="outline"
           className="mt-3 h-auto min-h-9 w-full py-2 text-xs"
-          onClick={() => onCard(id, "start")}
+          onClick={() => onCard(id, "profile")}
         >
-          Start with {j.name} <ChevronRight />
+          View {j.name}'s profile <ChevronRight />
         </Button>
       )}
     </div>
