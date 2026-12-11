@@ -2,7 +2,7 @@
 
 ## Product intent & audience
 
-- **ProConnect**: existing React application imported from GitHub; user's priority is preserving the original app exactly — no new features, redesigns, or placeholder/mockup replacements.
+- **ProConnect**: existing React application imported from GitHub (originally a Lovable project); user's priority is preserving the original app exactly — no new features, redesigns, or placeholder/mockup replacements.
 
 ## Brand personality & voice
 
@@ -16,11 +16,12 @@
 ## Decisions, constraints & rationale
 
 - **Repair-only mandate**: minimum changes to make the app run; preserve architecture, components, styling, navigation, and user journeys. Do not rebuild, simplify, or delete files/features.
-- Diagnosis on 2025-06 turn: build, typecheck, and all 22 tests passed; built server rendered `/` correctly (200, full HTML). Root cause judged to be stale/incomplete dependency install in the preview environment post-import — resolved by refreshing installed dependencies (no source files changed; a generated lockfile was added from that install).
-- Verification pattern used: install → build → typecheck → tests → invoke built server handler directly to confirm runtime rendering.
+- **Issue 1 (2025-06)**: build/typecheck/tests all passed (22 tests) but preview was blank — stale/incomplete dependency install post-import. Resolved by refreshing dependencies (no source changes; generated lockfile added).
+- **Issue 2**: preview stuck on "working on it" — dev server bound to port 8080 (Lovable default) while this environment's preview proxy expects port 9091 (`PORT` env var). Fixed with a single Vite config change: listen on `PORT`/9091 with strict port binding, falling back to 8080 elsewhere. No app code touched.
+- Verification pattern used: install → build → typecheck → tests → resolved-config check or invoking built server handler directly to confirm runtime rendering.
 
 ## Open questions & assumptions
 
-- User has not yet confirmed the preview loads after the dependency refresh; a blank screen/error report would need follow-up diagnosis.
-- Assumed the Bun lockfile-driven install was the only environment issue; no app-level defect was found.
+- User has not yet confirmed the preview loads after the port fix; if it still fails, next diagnosis is needed based on what the preview shows.
+- Assumed environment issues (dependency install, port binding) were the only defects; no app-level defect found so far.
 - "ProConnect" full feature set is unknown — no feature work has been started per user instruction.
