@@ -18,6 +18,8 @@ import {
   X,
   Pencil,
   Search,
+  Wallet,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JourneyPanel, ExplainerPanel } from "./Presentation";
@@ -39,8 +41,28 @@ import {
   concernAfterMessage,
   PREFERRED_PRO_AVAILABILITY_MESSAGE,
   preferredProStatus,
+  isValidSimulationDay,
+  isValidPreAppointmentLeadHours,
+  canConfirmAdditionalServices,
 } from "@/lib/proconnect";
-import { JOURNEYS, CATALOGUES, SUPPORT, type Service } from "@/lib/proconnect-catalogue";
+import {
+  JOURNEYS,
+  CATALOGUES,
+  SUPPORT,
+  PRE_APPOINTMENT,
+  PRE_APPOINTMENT_SERVICES,
+  type Service,
+} from "@/lib/proconnect-catalogue";
+import summer from "@/assets/summer.webp.asset.json";
+import installHelpIcon from "@/assets/categories/installhelp.jpg";
+import womensSalonIcon from "@/assets/categories/womens-salon.jpg";
+import mensSalonIcon from "@/assets/categories/mens-salon.jpg";
+import cleaningIcon from "@/assets/categories/cleaning.jpg";
+import wallMakeoverIcon from "@/assets/categories/wall-makeover.jpg";
+import paintingIcon from "@/assets/categories/painting.jpg";
+import acApplianceIcon from "@/assets/categories/ac-appliance.jpg";
+import electricianIcon from "@/assets/categories/electrician.jpg";
+type CardAction = "book" | "edit" | "start" | "chat" | "profile" | "save" | "prefs";
 const rupee = (n: number) => "₹" + n.toLocaleString("en-IN");
 
 export function Prototype() {
@@ -94,21 +116,6 @@ export function Prototype() {
           : `We’ll notify you again on day ${nx}.`,
     });
   };
-  const repeat = () => {
-    if (!s.saved || s.today >= 90) return;
-    const day = Math.max(s.today, s.handled);
-    const nx = nextReminder(day, 0, day);
-    update({
-      lastService: day,
-      handled: day,
-      notification: null,
-      selected: null,
-      toast:
-        nx === null
-          ? "Service completed. No notification before the original day-90 expiry."
-          : `Service completed on day ${day}. Next notification: day ${nx}, in 25 days. Original expiry: day 90.`,
-    });
-  };
   const book = () =>
     go("booking", {
       notification: null,
@@ -121,6 +128,139 @@ export function Prototype() {
   const [homeToast, setHomeToast] = useState("");
   const patchFor = (t: JourneyId, f: (st: JourneyState) => Partial<JourneyState>) =>
     setStates((c) => ({ ...c, [t]: { ...c[t], ...f(c[t]) } }));
+  const [simJourney, setSimJourney] = useState<JourneyId>("women");
+  const [simDay, setSimDay] = useState(25);
+  const [simScenario, setSimScenario] = useState<"smart" | "pro">("smart");
+  const [simDate, setSimDate] = useState("");
+  const [simNote, setSimNote] = useState("");
+  const [preJourney, setPreJourney] = useState<JourneyId>("women");
+  const [preHours, setPreHours] = useState(12);
+  const [preNote, setPreNote] = useState("");
+  const [checkJourney, setCheckJourney] = useState<JourneyId>("women");
+  const [checkRaised, setCheckRaised] = useState(false);
+  const [simOverlay, setSimOverlay] = useState<
+    | { kind: "rebook"; journey: JourneyId; day: number; viaPrefs: boolean }
+    | { kind: "preappt"; journey: JourneyId; hours: number }
+    | { kind: "checkin"; journey: JourneyId }
+    | null
+  >(null);
+  const showHomeFor = (t: JourneyId) => {
+    setJourney(t);
+    patchFor(t, () => ({
+      screen: "home",
+      history: [],
+      selected: null,
+      notification: null,
+      checkin: false,
+      toast: "",
+    }));
+  };
+  const triggerRebooking = () => {
+    if (!isValidSimulationDay(simDay)) {
+      setSimNote("Enter a whole day from 1 to 90.");
+      return;
+    }
+    showHomeFor(simJourney);
+    setSimNote(
+      `Triggered: ${JOURNEYS[simJourney].name} · day ${simDay} · ${simScenario === "smart" ? "with Smart Preferences" : "Preferred Pro only"}${simDate ? ` · ${simDate.replace("T", " ")}` : ""}`,
+    );
+    setSimOverlay({ kind: "rebook", journey: simJourney, day: simDay, viaPrefs: simScenario === "smart" });
+  };
+  const resetRebooking = () => {
+    setSimDay(25);
+    setSimScenario("smart");
+    setSimDate("");
+    setSimOverlay(null);
+    setSimNote("Simulator reset. Saved preferences and expiry dates are unchanged.");
+  };
+  const triggerPreAppointment = () => {
+    if (!isValidPreAppointmentLeadHours(preHours)) {
+      setPreNote("Enter whole hours from 3 to 24.");
+      return;
+    }
+    const t = preJourney;
+    setJourney(t);
+    patchFor(t, () => ({
+      screen: "home",
+      history: [],
+      toast: "",
+      checkin: false,
+      notification: null,
+      preLeadHours: preHours,
+      preSelection: [],
+      preConfirmed: false,
+    }));
+    setPreNote(
+      `Triggered: ${JOURNEYS[t].name} · appointment confirmed without services · ${preHours} hours before.`,
+    );
+    setSimOverlay({ kind: "preappt", journey: t, hours: preHours });
+  };
+  const resetPreAppointment = () => {
+    setPreHours(12);
+    setSimOverlay(null);
+    setPreNote("Pre-appointment simulator reset.");
+  };
+  const triggerSimCheckin = () => {
+    if (!checkRaised) {
+      setSimNote("Simulate a customer-raised concern first.");
+      return;
+    }
+    setJourney(checkJourney);
+    patchFor(checkJourney, () => ({
+      screen: "chat",
+      history: [],
+      toast: "",
+      notification: null,
+      checkin: false,
+      concern: "open",
+      supportChat: true,
+    }));
+    setSimOverlay({ kind: "checkin", journey: checkJourney });
+  };
+  const resetSimCheckin = () => {
+    setCheckRaised(false);
+    setSimOverlay(null);
+    setSimNote("Check-in simulator reset. No follow-up scheduled.");
+  };
+  const answerSimCheckin = (positive: boolean) => {
+    const t = simOverlay?.kind === "checkin" ? simOverlay.journey : checkJourney;
+    const r = answerCheckin(positive);
+    patchFor(t, (st) => ({
+      concern: r.concern,
+      checkin: false,
+      toast: positive
+        ? "Glad to hear that! Concern resolved. No further follow-ups."
+        : "",
+      ...(r.reopenChat
+        ? {
+            screen: "chat" as Screen,
+            history: [...st.history, st.screen],
+            chat: [
+              ...st.chat,
+              {
+                from: "pro" as const,
+                text: "I'm here to help. Tell me what's still bothering you.",
+                time: "Next day, 6:15 PM",
+              },
+            ],
+          }
+        : {}),
+    }));
+    setCheckRaised(false);
+    setSimOverlay(null);
+  };
+  const togglePre = (t: JourneyId, name: string) =>
+    patchFor(t, (st) => ({ preSelection: toggleService(st.preSelection, name) }));
+  const openPreSelection = (t: JourneyId, hours: number) => {
+    setSimOverlay(null);
+    setJourney(t);
+    patchFor(t, () => ({ screen: "preappt", history: [], preLeadHours: hours, preConfirmed: false }));
+  };
+  const openPreSummary = (t: JourneyId, hours: number) => {
+    setSimOverlay(null);
+    setJourney(t);
+    patchFor(t, () => ({ screen: "presummary", history: [], preLeadHours: hours }));
+  };
   const goFor = (t: JourneyId, screen: Screen, patch: Partial<JourneyState> = {}) =>
     patchFor(t, (st) => ({
       history: [...st.history, st.screen],
@@ -130,7 +270,7 @@ export function Prototype() {
       checkin: false,
       ...patch,
     }));
-  const openCard = (t: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => {
+  const openCard = (t: JourneyId, action: CardAction) => {
     const st = states[t];
     setJourney(t);
     if (action === "profile") {
@@ -138,7 +278,26 @@ export function Prototype() {
       return;
     }
     if (action === "chat") {
-      if (st.verified) goFor(t, "chat");
+      goFor(t, "chat", { notification: null, checkin: false });
+      return;
+    }
+    if (action === "save") {
+      // The home card opens the save choice page so the customer can pick
+      // Smart Preferences setup or a plain 90-day save for that journey.
+      patchFor(t, () => ({
+        screen: "offer",
+        history: [],
+        choice: "smart",
+        notification: null,
+        selected: null,
+        checkin: false,
+        toast: "",
+      }));
+      setJourney(t);
+      return;
+    }
+    if (action === "prefs") {
+      goFor(t, "prefs", { editing: true, draft: { ...st.prefs, services: [...st.prefs.services] } });
       return;
     }
     if (action === "start" || !st.saved || st.today >= 90) return;
@@ -232,6 +391,26 @@ export function Prototype() {
     s.prefs.window || "11 AM–1 PM",
   );
   const total = bookingTotal(s.bookingServices, catalogue);
+  const preCatalogue = catalogue.filter((service) =>
+    PRE_APPOINTMENT_SERVICES[id].includes(service.name),
+  );
+  const preTotal = bookingTotal(s.preSelection, catalogue);
+  const confirmPreServices = () => {
+    if (!canConfirmAdditionalServices(s.preSelection)) return;
+    const names = [...s.preSelection];
+    const patch: Partial<JourneyState> = {
+      preConfirmed: true,
+      preSelection: names,
+      preLeadHours: s.preLeadHours,
+    };
+    if (s.appointment && s.appointment.professional === j.name)
+      patch.appointment = {
+        ...s.appointment,
+        services: names,
+        total: bookingTotal(names, catalogue),
+      };
+    go("preconfirmed", patch);
+  };
   const confirm = () => {
     if (!s.slot || !slots.includes(s.slot)) return;
     const names = s.mode === "pro" ? [] : [...s.bookingServices];
@@ -269,6 +448,9 @@ export function Prototype() {
           confirmed: 6,
           chat: 7,
           profile: 0,
+          preappt: 5,
+          presummary: 5,
+          preconfirmed: 6,
         }[s.screen];
   const enabled = [
     true,
@@ -327,7 +509,16 @@ export function Prototype() {
           <StatusBar />
           <div className="absolute inset-x-0 bottom-0 top-11 flex flex-col">
             {!journey ? (
-              <UcHome states={states} active={null} onCard={openCard} onNav={navAction} />
+              <UcHome
+                states={states}
+                active={null}
+                onCard={openCard}
+                onNav={navAction}
+                onSearch={() =>
+                  setHomeToast("Search is not part of this prototype. Use a category below.")
+                }
+                onInfo={setHomeToast}
+              />
             ) : (
               <>
                 {s.screen === "otp" && (
@@ -341,7 +532,7 @@ export function Prototype() {
                         <h2 className="mt-2 text-lg font-semibold">{j.title}</h2>
                         <p className="mt-1 text-sm text-muted-foreground">{j.completed}</p>
                         <div className="my-4 border-t" />
-                        <ProRow id={id} />
+                        <ProRow id={id} saved={preferredProStatus(s.saved, s.today) === "trusted"} />
                       </div>
                       <div>
                         <h2 className="text-lg font-semibold">Verify your completed service</h2>
@@ -386,10 +577,16 @@ export function Prototype() {
                   <>
                     <Header title="ProConnect" onBack={back} />
                     <Content>
-                      <p className="flex gap-2 text-sm text-primary">
-                        <Check className="h-4 w-4" /> OTP verified · Service completed
-                      </p>
-                      <ProRow id={id} />
+                      {s.verified ? (
+                        <p className="flex gap-2 text-sm text-primary">
+                          <Check className="h-4 w-4" /> OTP verified · Service completed
+                        </p>
+                      ) : (
+                        <p className="flex gap-2 text-sm text-primary">
+                          <Sparkles className="h-4 w-4" /> Preferred Pro set-up
+                        </p>
+                      )}
+                      <ProRow id={id} saved={preferredProStatus(s.saved, s.today) === "trusted"} />
                       <div>
                         <h2 className="text-[22px] font-bold">
                           {id === "men"
@@ -690,17 +887,28 @@ export function Prototype() {
                         exploreFor: "booking",
                       })
                     }
-                    onChat={() => (s.verified ? go("chat") : update({ toast: `Complete a service with ${j.name} to open post-service chat.` }))}
+                    served={s.verified || s.supportChat}
+                    onChat={() => go("chat")}
                   />
                 )}
                 {s.screen === "home" && (
-                  <UcHome states={states} active={id} onCard={openCard} onNav={navAction} />
+                  <UcHome
+                    states={states}
+                    active={id}
+                    onCard={openCard}
+                    onNav={navAction}
+                    onSearch={() =>
+                      setHomeToast("Search is not part of this prototype. Use a category below.")
+                    }
+                    onInfo={(message) => update({ toast: message })}
+                  />
                 )}
                 {s.screen === "chat" && (
                   <ChatScreen
                     key={id}
                     id={id}
                     messages={s.chat}
+                    served={s.verified || s.supportChat}
                     onSend={sendMessage}
                     onBack={back}
                   />
@@ -710,7 +918,7 @@ export function Prototype() {
                     <Header title="Smart Booking" onBack={back} />
                     <Content>
                       <h2 className="text-[22px] font-bold">Book your Preferred Pro</h2>
-                      <ProRow id={id} />
+                      <ProRow id={id} saved={preferredProStatus(s.saved, s.today) === "trusted"} />
                       <Section label="Professional">
                         {[j.name, j.alternate].map((name) => (
                           <Chip
@@ -918,6 +1126,143 @@ export function Prototype() {
                     </Footer>
                   </>
                 )}
+                {s.screen === "preappt" && (
+                  <>
+                    <Header title="Choose services" onBack={home} />
+                    <Content>
+                      <p className="text-xs text-muted-foreground">
+                        Your appointment with {j.name} starts in {s.preLeadHours} hours.
+                      </p>
+                      <ProRow
+                        id={id}
+                        saved={preferredProStatus(s.saved, s.today) === "trusted"}
+                      />
+                      <h2 className="text-[22px] font-bold">Make the most of your visit</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {PRE_APPOINTMENT[id].body}
+                      </p>
+                      <ServiceList
+                        services={preCatalogue}
+                        selected={s.preSelection}
+                        onToggle={(name) => togglePre(id, name)}
+                      />
+                      <PriceSummary names={s.preSelection} catalogue={catalogue} />
+                      <Note>
+                        Choose only the services you want. Nothing is charged until you review and
+                        confirm.
+                      </Note>
+                    </Content>
+                    <Footer>
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        {s.preSelection.length} selected · {rupee(preTotal)} including fee
+                      </p>
+                      <Cta
+                        disabled={!canConfirmAdditionalServices(s.preSelection)}
+                        onClick={() => go("presummary")}
+                      >
+                        Review selected services
+                      </Cta>
+                    </Footer>
+                  </>
+                )}
+                {s.screen === "presummary" && (
+                  <>
+                    <Header title="Confirm services" onBack={back} />
+                    <Content>
+                      <h2 className="text-[22px] font-bold">Your selected services</h2>
+                      <ProRow
+                        id={id}
+                        saved={preferredProStatus(s.saved, s.today) === "trusted"}
+                      />
+                      {s.preSelection.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">No services selected.</p>
+                      ) : (
+                        <section className="divide-y rounded-lg border px-3">
+                          {s.preSelection.map((name) => {
+                            const service = catalogue.find((item) => item.name === name);
+                            if (!service) return null;
+                            return (
+                              <div key={name} className="flex items-center gap-3 py-3">
+                                <Photo
+                                  src={service.image}
+                                  alt={`${service.name} service`}
+                                  className="h-12 w-12 shrink-0 rounded-md"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium">{service.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {service.mins} mins · {rupee(service.price)}
+                                  </p>
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Remove ${service.name}`}
+                                  className="h-8 w-8 shrink-0"
+                                  onClick={() => togglePre(id, service.name)}
+                                >
+                                  <X />
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </section>
+                      )}
+                      <PriceSummary names={s.preSelection} catalogue={catalogue} />
+                      <Note>
+                        Your appointment time does not change. Nothing is charged until you press
+                        confirm. This demonstration takes no payment.
+                      </Note>
+                    </Content>
+                    <Footer>
+                      <Cta
+                        disabled={!canConfirmAdditionalServices(s.preSelection)}
+                        onClick={confirmPreServices}
+                      >
+                        Confirm services · {rupee(preTotal)}
+                      </Cta>
+                    </Footer>
+                  </>
+                )}
+                {s.screen === "preconfirmed" && s.preConfirmed && (
+                  <>
+                    <Header title="Services confirmed" onBack={home} />
+                    <Content>
+                      <div className="text-center">
+                        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <Check className="h-7 w-7" />
+                        </span>
+                        <h2 className="mt-4 text-[22px] font-bold">Services confirmed</h2>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          {j.name} will see your selected services before the appointment.
+                        </p>
+                      </div>
+                      <SummaryRow label="Professional" value={j.name} />
+                      <SummaryRow
+                        label="Appointment"
+                        value={`Starts in ${s.preLeadHours} hours`}
+                      />
+                      <SummaryRow
+                        label="Services"
+                        value={s.preSelection.join(", ") || "None selected"}
+                      />
+                      <SummaryRow
+                        label="Final amount"
+                        value={
+                          s.preSelection.length
+                            ? rupee(bookingTotal(s.preSelection, catalogue))
+                            : "₹0"
+                        }
+                      />
+                      <Note>
+                        {PREFERRED_PRO_AVAILABILITY_MESSAGE} Demo confirmation · no payment taken.
+                      </Note>
+                    </Content>
+                    <Footer>
+                      <Cta onClick={home}>Done</Cta>
+                    </Footer>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -931,6 +1276,46 @@ export function Prototype() {
             />
           )}
           {journey && s.checkin && <CheckinNotification id={id} onAnswer={answer} />}
+          {simOverlay?.kind === "rebook" && (
+            <SimRebookingNotification
+              id={simOverlay.journey}
+              day={simOverlay.day}
+              prefs={
+                simOverlay.viaPrefs && states[simOverlay.journey].smart
+                  ? states[simOverlay.journey].prefs
+                  : null
+              }
+              date={simDate}
+              onBook={() => {
+                const t = simOverlay.journey;
+                const st = states[t];
+                setSimOverlay(null);
+                setJourney(t);
+                goFor(t, "booking", {
+                  professional: JOURNEYS[t].name,
+                  bookingServices: st.smart ? [...st.prefs.services] : [],
+                  slot: st.smart ? st.prefs.window || TIME_WINDOWS[0] || "" : "",
+                  mode: "pro",
+                  exploreFor: "booking",
+                });
+              }}
+              onDismiss={() => setSimOverlay(null)}
+            />
+          )}
+          {simOverlay?.kind === "preappt" && (
+            <PreAppointmentNotification
+              id={simOverlay.journey}
+              hours={simOverlay.hours}
+              selected={states[simOverlay.journey].preSelection}
+              onToggle={(name) => togglePre(simOverlay.journey, name)}
+              onSelect={() => openPreSelection(simOverlay.journey, simOverlay.hours)}
+              onConfirm={() => openPreSummary(simOverlay.journey, simOverlay.hours)}
+              onDismiss={() => setSimOverlay(null)}
+            />
+          )}
+          {simOverlay?.kind === "checkin" && (
+            <CheckinNotification id={simOverlay.journey} onAnswer={answerSimCheckin} />
+          )}
           {(journey ? s.toast : homeToast) && (
             <div
               role="status"
@@ -956,24 +1341,50 @@ export function Prototype() {
         journey={journey}
         saved={s.saved}
         withPrefs={s.smart}
-        today={s.today}
         next={next}
-        triggers={triggers}
-        selected={s.selected}
-        onTrigger={fire}
-        onNext={() => {
-          if (next !== null) fire(next);
+        simJourney={simJourney}
+        onSimJourney={(t) => {
+          setSimJourney(t);
+          setSimNote("");
         }}
-        onRepeat={repeat}
-        onExpire={() =>
-          update({
-            today: 90,
-            handled: 90,
-            notification: null,
-            screen: "home",
-            toast: "Preference expired. Notifications stopped.",
-          })
-        }
+        simDay={simDay}
+        onSimDay={(day) => {
+          setSimDay(day);
+          setSimNote("");
+        }}
+        simScenario={simScenario}
+        onSimScenario={(scenario) => {
+          setSimScenario(scenario);
+          setSimNote("");
+        }}
+        simDate={simDate}
+        onSimDate={setSimDate}
+        simNote={simNote}
+        onTriggerRebooking={triggerRebooking}
+        onResetRebooking={resetRebooking}
+        preJourney={preJourney}
+        onPreJourney={(t) => {
+          setPreJourney(t);
+          setPreNote("");
+        }}
+        preHours={preHours}
+        onPreHours={(hours) => {
+          setPreHours(hours);
+          setPreNote("");
+        }}
+        preNote={preNote}
+        onTriggerPre={triggerPreAppointment}
+        onResetPre={resetPreAppointment}
+        checkJourney={checkJourney}
+        onCheckJourney={(t) => {
+          setCheckJourney(t);
+          setSimNote("");
+        }}
+        checkRaised={checkRaised}
+        onRaiseConcern={() => setCheckRaised((value) => !value)}
+        onTriggerCheckin={triggerSimCheckin}
+        onResetCheckin={resetSimCheckin}
+        concern={states[checkJourney].concern}
         available={s.available}
         onAvailability={(value) =>
           update({
@@ -986,9 +1397,6 @@ export function Prototype() {
         hasAppointment={s.appointment !== null}
         hoursRemaining={s.hoursRemaining}
         onHours={(hoursRemaining) => update({ hoursRemaining })}
-        concern={s.concern}
-        checkinOpen={s.checkin}
-        onCheckin={sendCheckin}
       />
     </div>
   );
@@ -1041,25 +1449,32 @@ function Cta({
   );
 }
 function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? (
-    <div
-      role="img"
-      aria-label={alt}
-      className={`flex items-center justify-center bg-secondary ${className}`}
-    >
-      <Sparkles className="h-6 w-6 text-muted-foreground" />
+  const [failed, setFailed] = useState(!src);
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <div
+        aria-hidden={!failed}
+        role={failed ? "img" : undefined}
+        aria-label={failed ? alt : undefined}
+        className={`flex h-full w-full items-center justify-center ${/bg-/.test(className) ? "" : "bg-secondary"}`}
+      >
+        <Sparkles className="h-6 w-6 text-muted-foreground" />
+      </div>
+      {!failed && src && (
+        <img
+          src={src}
+          alt={alt}
+          ref={(el) => {
+            if (el && el.complete && el.naturalWidth === 0) setFailed(true);
+          }}
+          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
     </div>
-  ) : (
-    <img
-      src={src}
-      alt={alt}
-      className={`object-cover ${className}`}
-      onError={() => setFailed(true)}
-    />
   );
 }
-function ProRow({ id }: { id: JourneyId }) {
+function ProRow({ id, saved = false }: { id: JourneyId; saved?: boolean }) {
   const j = JOURNEYS[id];
   return (
     <div className="flex items-center gap-3">
@@ -1071,9 +1486,13 @@ function ProRow({ id }: { id: JourneyId }) {
       <div className="min-w-0">
         <p className="font-semibold">{j.name}</p>
         <p className="text-xs text-muted-foreground">{j.expertise}</p>
-        <p className="mt-1 flex items-center gap-1 text-xs text-primary">
-          <ShieldCheck className="h-3 w-3" /> Your trusted professional
-        </p>
+        {saved ? (
+          <p className="mt-1 flex items-center gap-1 text-xs text-primary">
+            <ShieldCheck className="h-3 w-3" /> Your trusted professional
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground">{j.preferredBy}</p>
+        )}
       </div>
     </div>
   );
@@ -1294,22 +1713,26 @@ function PushNotification({
   );
 }
 
-const CATEGORY_TILES: { label: string; id: JourneyId; service: string }[] = [
-  { label: "Salon for women", id: "women", service: "Classic Facial" },
-  { label: "Spa for women", id: "women", service: "Hair Spa" },
-  { label: "Salon for men", id: "men", service: "Haircut" },
-  { label: "Massage for men", id: "men", service: "Head & Shoulder Massage" },
-  { label: "Threading", id: "women", service: "Threading" },
-  { label: "Nail studio", id: "women", service: "Manicure" },
-  { label: "Waxing", id: "women", service: "Waxing" },
-  { label: "Beard & grooming", id: "men", service: "Beard trimming" },
+const CATEGORY_TILES: {
+  label: string;
+  icon: string;
+  mins?: number;
+  id?: JourneyId;
+}[] = [
+  { label: "InstallHelp by UC", icon: installHelpIcon },
+  { label: "Women's Salon & Spa", icon: womensSalonIcon, mins: 44, id: "women" },
+  { label: "Men's Salon & Massage", icon: mensSalonIcon, mins: 44, id: "men" },
+  { label: "Cleaning & Pest Control", icon: cleaningIcon, mins: 46 },
+  { label: "Wall Makeover", icon: wallMakeoverIcon },
+  { label: "Painting & Upgrade", icon: paintingIcon },
+  { label: "AC & Appliance Repair", icon: acApplianceIcon, mins: 25 },
+  { label: "Electrician, Plumber & Carpenter", icon: electricianIcon, mins: 25 },
 ];
-const imageOf = (id: JourneyId, name: string) =>
-  CATALOGUES[id].find((x) => x.name === name)?.image ?? "";
 
 function ProfileScreen({
   id,
   saved,
+  served,
   onBack,
   onBook,
   onBookWithServices,
@@ -1317,6 +1740,7 @@ function ProfileScreen({
 }: {
   id: JourneyId;
   saved: boolean;
+  served: boolean;
   onBack: () => void;
   onBook: () => void;
   onBookWithServices: () => void;
@@ -1380,7 +1804,9 @@ function ProfileScreen({
         <section className="rounded-lg border p-3">
           <h3 className="text-sm font-semibold">Post-service support</h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Have a question after your session? Chat with {professional.name} after a completed service.
+            {served
+              ? `Have a question after your session? Chat with ${professional.name}.`
+              : `Ask ${professional.name} a pre-service question. Post-service support starts after a completed service.`}
           </p>
           <Button variant="outline" className="mt-3 w-full" onClick={onChat}>
             <MessageCircle /> Chat with {professional.name}
@@ -1404,11 +1830,15 @@ function UcHome({
   active,
   onCard,
   onNav,
+  onSearch,
+  onInfo,
 }: {
   states: Record<JourneyId, JourneyState>;
   active: JourneyId | null;
-  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => void;
+  onCard: (id: JourneyId, action: CardAction) => void;
   onNav: (name: string) => void;
+  onSearch: () => void;
+  onInfo: (message: string) => void;
 }) {
   const popular = [
     ...CATALOGUES.women.slice(0, 2).map((x) => ({ ...x, id: "women" as JourneyId })),
@@ -1416,46 +1846,101 @@ function UcHome({
   ];
   return (
     <>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-5 pt-3">
-        <div>
-          <p className="flex items-center gap-1 text-sm font-semibold">
-            <MapPin className="h-4 w-4" /> Home <ChevronRight className="h-4 w-4" />
+      <div className="min-h-0 flex-1 overflow-y-auto pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="bg-[#3f9fdc] px-4 pb-3 pt-3 text-white">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-2xl font-bold leading-tight">In 25 mins</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-white/95">
+                <span className="truncate">Home · 17th A Cross Rd, 5th Phase, J P Nagar</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              </p>
+            </div>
+            <div className="flex shrink-0 items-start gap-2">
+              <div className="flex w-9 flex-col items-center rounded-lg bg-white px-1 py-1 text-[10px] font-semibold leading-tight text-foreground shadow-sm">
+                <Wallet className="h-4 w-4 text-[#3f9fdc]" />₹0
+              </div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
+                <User className="h-5 w-5 text-[#3f9fdc]" />
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onSearch}
+            className="mt-3 flex w-full items-center gap-2 rounded-full bg-white px-4 py-2.5 text-left text-sm text-muted-foreground shadow-sm"
+          >
+            <Search className="h-4 w-4 shrink-0" /> Search for a service
+          </button>
+        </div>
+        <div className="relative">
+          <Photo
+            src={summer.url}
+            alt="All-new massage therapies"
+            className="h-40 w-full bg-[#bfe2f7]"
+          />
+          <div className="absolute inset-0 bg-black/15" aria-hidden />
+          <p className="absolute right-4 top-8 w-36 text-right text-xl font-bold leading-tight text-white">
+            All-new massage therapies
           </p>
-          <p className="text-xs text-muted-foreground">Indiranagar, Bengaluru</p>
+          <div className="absolute bottom-2.5 right-4 flex gap-1" aria-hidden>
+            {[0, 1, 2].map((dot) => (
+              <span
+                key={dot}
+                className={`h-1.5 w-1.5 rounded-full ${dot === 0 ? "bg-white" : "bg-white/50"}`}
+              />
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">
-          <Search className="h-4 w-4" /> Search for ‘Facial’ or ‘Haircut’
-        </div>
-        <section aria-label="Your Preferred Pros" className="space-y-2">
-          <p className="text-[15px] font-semibold">Your Preferred Pros</p>
+        <section aria-label="Your Preferred Pros" className="space-y-3 px-4 pt-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[17px] font-semibold">Your Preferred Pros</p>
+            <span className="text-[10px] text-muted-foreground">Sample data</span>
+          </div>
           {(["women", "men"] as JourneyId[]).map((key) => (
             <PreferredCard key={key} id={key} st={states[key]} onCard={onCard} />
           ))}
         </section>
         {active && states[active].verified && (
-          <SupportCard id={active} onChat={() => onCard(active, "chat")} />
+          <div className="px-4 pt-3">
+            <SupportCard id={active} onChat={() => onCard(active, "chat")} />
+          </div>
         )}
-        <p className="pt-1 text-[17px] font-semibold">What are you looking for?</p>
-        <div className="grid grid-cols-4 gap-x-2 gap-y-3">
-          {CATEGORY_TILES.map((c) => (
-            <button
-              key={c.label}
-              type="button"
-              onClick={() => onCard(c.id, "start")}
-              className="min-w-0 text-center"
-            >
-              <Photo
-                src={imageOf(c.id, c.service)}
-                alt={c.label}
-                className="aspect-square w-full rounded-lg"
-              />
-              <span className="mt-1 block text-[10px] leading-tight">{c.label}</span>
-            </button>
-          ))}
+        <div className="px-4 pt-5">
+          <p className="text-[15px] font-semibold">What are you looking for?</p>
+          <div className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4">
+            {CATEGORY_TILES.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() =>
+                  c.id
+                    ? onCard(c.id, "start")
+                    : onInfo(`${c.label} is not part of this beauty and grooming prototype.`)
+                }
+                className="min-w-0 text-center"
+              >
+                <div className="relative aspect-square overflow-hidden rounded-xl bg-[#f4f4f5]">
+                  <img
+                    src={c.icon}
+                    alt={c.label}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                  {c.mins !== undefined && (
+                    <span className="absolute bottom-1 left-1 rounded bg-white/95 px-1 py-[1px] text-[9px] font-semibold text-emerald-600 shadow-sm">
+                      {c.mins} mins
+                    </span>
+                  )}
+                </div>
+                <span className="mt-1 block text-[10px] leading-tight">{c.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-        <div>
+        <div className="px-4 pt-5">
           <p className="text-[15px] font-semibold">Most booked services</p>
-          <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
+          <div className="mt-2 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {popular.map((x) => (
               <div key={x.name} className="w-28 shrink-0">
                 <Photo src={x.image} alt={x.name} className="h-24 w-28 rounded-lg" />
@@ -1465,7 +1950,28 @@ function UcHome({
             ))}
           </div>
         </div>
-        <div className="rounded-lg bg-secondary p-3">
+        <div className="px-4 pt-5">
+          <p className="text-[15px] font-semibold">In the spotlight</p>
+          <div className="mt-2 divide-y rounded-lg border px-3">
+            {[...CATALOGUES.women.slice(1, 3), ...CATALOGUES.men.slice(2, 4)].map((service) => (
+              <div key={service.name} className="flex items-center gap-3 py-2.5">
+                <Photo
+                  src={service.image}
+                  alt={service.name}
+                  className="h-10 w-10 shrink-0 rounded-md"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium">{service.name}</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {service.mins} mins · {rupee(service.price)}
+                  </p>
+                </div>
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mx-4 mt-5 rounded-lg bg-secondary p-3">
           <p className="text-xs text-muted-foreground">UC Plus</p>
           <p className="text-sm font-semibold">Save on salon and grooming bookings</p>
         </div>
@@ -1498,63 +2004,73 @@ function PreferredCard({
 }: {
   id: JourneyId;
   st: JourneyState;
-  onCard: (id: JourneyId, action: "book" | "edit" | "start" | "chat" | "profile") => void;
+  onCard: (id: JourneyId, action: CardAction) => void;
 }) {
   const j = JOURNEYS[id];
-  const saved = st.saved && st.today < 90;
-  const status = preferredProStatus(st.saved, st.today);
+  const saved = preferredProStatus(st.saved, st.today) === "trusted";
   return (
-    <div className="rounded-lg border p-3">
-      <div className="flex items-center gap-3">
-        <Photo
-          src={j.portrait}
-          alt={`${j.name}, ${j.expertise}`}
-          className="h-12 w-12 shrink-0 rounded-lg"
-        />
+    <div className="rounded-xl border p-3 shadow-sm">
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={() => onCard(id, "profile")} className="shrink-0">
+          <Photo
+            src={j.portrait}
+            alt={`${j.name}, ${j.expertise}`}
+            className="h-14 w-14 rounded-lg"
+          />
+        </button>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{j.name}</p>
-          <p className="text-xs text-muted-foreground">{j.expertise}</p>
-          <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
-            <Star className="h-3 w-3" /> 4.8 · {j.preferredBy} · sample data
-          </p>
+          <button
+            type="button"
+            onClick={() => onCard(id, "profile")}
+            className="block text-left"
+          >
+            <p className="text-base font-semibold leading-tight">{j.name}</p>
+          </button>
+          <p className="mt-0.5 text-xs text-muted-foreground">{j.expertise}</p>
+          {saved ? (
+            <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
+              <ShieldCheck className="h-3 w-3" /> Your trusted professional
+            </p>
+          ) : (
+            <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+              <Star className="h-3 w-3" /> {j.rating} · {j.preferredBy} · sample data
+            </p>
+          )}
         </div>
       </div>
-      <p className="mt-2 text-xs font-medium">
-        {saved
-          ? `Your trusted professional · ${90 - st.today} days remaining`
-          : status === "pre-save"
-            ? st.saved
-              ? "Preferred Pro period ended"
-              : j.preferredBy
-            : j.preferredBy}
-      </p>
       {saved && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          We’ll prioritise {j.name} for your next booking, subject to {j.pronoun} availability.
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          {PREFERRED_PRO_AVAILABILITY_MESSAGE}
         </p>
       )}
       {saved ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
           <Button className="h-auto min-h-9 py-2 text-xs" onClick={() => onCard(id, "book")}>
             Book {j.name}
           </Button>
           <Button
             variant="outline"
             className="h-auto min-h-9 py-2 text-xs"
-            onClick={() => onCard(id, "edit")}
+            onClick={() => onCard(id, st.smart ? "edit" : "prefs")}
           >
-            Edit Smart Preferences
+            {st.smart ? "Edit Smart Preferences" : "Set Smart Preferences"}
           </Button>
         </div>
       ) : (
         <Button
-          variant="outline"
-          className="mt-3 h-auto min-h-9 w-full py-2 text-xs"
-          onClick={() => onCard(id, "profile")}
+          className="mt-2.5 h-auto min-h-10 w-full whitespace-normal py-2.5 text-xs"
+          onClick={() => onCard(id, "save")}
         >
-          View {j.name}'s profile <ChevronRight />
+          Save {j.name} as your Preferred Pro for 90 days
         </Button>
       )}
+      <Button
+        variant="outline"
+        className="mt-2 h-auto min-h-10 w-full whitespace-normal py-2.5 text-xs"
+        onClick={() => onCard(id, "chat")}
+      >
+        <MessageCircle /> Need help after your service? Chat with {j.name}
+      </Button>
     </div>
   );
 }
@@ -1579,17 +2095,21 @@ function SupportCard({ id, onChat }: { id: JourneyId; onChat: () => void }) {
 function ChatScreen({
   id,
   messages,
+  served,
   onSend,
   onBack,
 }: {
   id: JourneyId;
   messages: { from: "customer" | "pro"; text: string; time: string }[];
+  served: boolean;
   onSend: (text: string) => void;
   onBack: () => void;
 }) {
   const j = JOURNEYS[id];
   const sup = SUPPORT[id];
-  const [text, setText] = useState(messages.length ? "" : sup.opener);
+  const [text, setText] = useState(
+    messages.length ? "" : served ? sup.opener : sup.preServiceOpener,
+  );
   return (
     <>
       <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3 py-2">
@@ -1603,20 +2123,31 @@ function ChatScreen({
         />
         <div className="min-w-0">
           <h1 className="text-sm font-semibold">{j.name}</h1>
-          <p className="text-[11px] text-muted-foreground">{j.expertise} · Service support</p>
+          <p className="text-[11px] text-muted-foreground">
+            {j.expertise} · {served ? "Service support" : "Pre-service questions"}
+          </p>
         </div>
       </div>
       <div
         className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-secondary px-4 py-4"
         aria-label={`Conversation with ${j.name}`}
       >
-        <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-          Service guidance only, not medical advice. For severe, worsening or persistent symptoms,
-          please see a qualified healthcare professional.
-        </p>
+        {served ? (
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            Service guidance only, not medical advice. For severe, worsening or persistent symptoms,
+            please see a qualified healthcare professional.
+          </p>
+        ) : (
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            Pre-service questions only. {j.name} has not completed a service with you yet, so there
+            is no post-service support conversation.
+          </p>
+        )}
         {messages.length === 0 && (
           <p className="text-center text-xs text-muted-foreground">
-            Ask {j.name} about your recent {id === "women" ? "beauty" : "grooming"} session.
+            {served
+              ? `Ask ${j.name} about your recent ${id === "women" ? "beauty" : "grooming"} session.`
+              : `Ask ${j.name} a question before your appointment.`}
           </p>
         )}
         {messages.map((m, i) => (
@@ -1716,6 +2247,219 @@ function CheckinNotification({
             {sup.positive}
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function SimRebookingNotification({
+  id,
+  day,
+  prefs,
+  date,
+  onBook,
+  onDismiss,
+}: {
+  id: JourneyId;
+  day: number;
+  prefs: Preferences | null;
+  date: string;
+  onBook: () => void;
+  onDismiss: () => void;
+}) {
+  const j = JOURNEYS[id];
+  const expired = day >= 90;
+  return (
+    <div
+      role="dialog"
+      aria-label="Smart rebooking notification preview"
+      className="absolute inset-0 z-30 overflow-y-auto bg-foreground/30 p-3 pt-14"
+    >
+      <div className="rounded-lg border bg-background p-4 shadow-xl">
+        <div className="flex items-center gap-2">
+          <span className="rounded bg-foreground p-1 text-xs font-semibold text-background">UC</span>
+          <span className="text-xs font-semibold">Urban Company</span>
+          <span className="text-xs text-muted-foreground">
+            · {date ? date.replace("T", " ") : `day ${day}`}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Dismiss notification"
+            className="ml-auto h-6 w-6"
+            onClick={onDismiss}
+          >
+            <X />
+          </Button>
+        </div>
+        {expired ? (
+          <>
+            <h2 className="mt-4 text-base font-semibold">
+              Preference expired · notifications stopped
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {j.name}'s 90-day Preferred Pro period has ended. No rebooking reminder is sent on day
+              90. Save {j.name} again to restart the 90-day period.
+            </p>
+            <Button className="mt-4 w-full" onClick={onDismiss}>
+              Close
+            </Button>
+          </>
+        ) : (
+          <>
+            <div className="mt-4 flex gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-semibold">
+                  {id === "women"
+                    ? "Hey Vandana! Time for a little self-care?"
+                    : "Hey! Ready for your next grooming session?"}
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {id === "women"
+                    ? "Your preferred beauty professional may be free soon."
+                    : "Your preferred grooming professional may be free soon."}
+                </p>
+              </div>
+              <Photo
+                src={j.portrait}
+                alt={`${j.name}, ${j.expertise}`}
+                className="h-16 w-16 shrink-0 rounded-lg"
+              />
+            </div>
+            <p className="mt-4 text-sm leading-relaxed">
+              Your Preferred Pro, {j.name}, may be available for your next booking.
+            </p>
+            {prefs && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Saved preference: {prefs.day} · {prefs.time}
+                {prefs.window ? ` · ${prefs.window}` : ""}.
+              </p>
+            )}
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {PREFERRED_PRO_AVAILABILITY_MESSAGE}
+            </p>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Test preview · day {day} since saving. Ignoring this reminder changes nothing.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={onDismiss}>
+                Not now
+              </Button>
+              <Button onClick={onBook}>Book {j.name}</Button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PreAppointmentNotification({
+  id,
+  hours,
+  selected,
+  onToggle,
+  onSelect,
+  onConfirm,
+  onDismiss,
+}: {
+  id: JourneyId;
+  hours: number;
+  selected: string[];
+  onToggle: (name: string) => void;
+  onSelect: () => void;
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  const j = JOURNEYS[id];
+  const copy = PRE_APPOINTMENT[id];
+  const catalogue = CATALOGUES[id];
+  const offered = catalogue.filter((service) =>
+    PRE_APPOINTMENT_SERVICES[id].includes(service.name),
+  );
+  const total = bookingTotal(selected, catalogue);
+  return (
+    <div
+      role="dialog"
+      aria-label="Pre-appointment service selection"
+      className="absolute inset-0 z-30 overflow-y-auto bg-foreground/30 p-3 pt-14"
+    >
+      <div className="rounded-lg border bg-background p-4 shadow-xl">
+        <div className="flex items-center gap-2">
+          <span className="rounded bg-foreground p-1 text-xs font-semibold text-background">UC</span>
+          <span className="text-xs font-semibold">Urban Company</span>
+          <span className="text-xs text-muted-foreground">· {hours} hours before</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Dismiss notification"
+            className="ml-auto h-6 w-6"
+            onClick={onDismiss}
+          >
+            <X />
+          </Button>
+        </div>
+        <div className="mt-3 flex gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold leading-snug">{copy.title}</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{copy.body}</p>
+          </div>
+          <Photo
+            src={j.portrait}
+            alt={`${j.name}, ${j.expertise}`}
+            className="h-14 w-14 shrink-0 rounded-lg"
+          />
+        </div>
+        <p className="mt-3 text-[11px] font-semibold">Selectable services</p>
+        <div className="mt-2 space-y-2">
+          {offered.map((service) => {
+            const on = selected.includes(service.name);
+            return (
+              <button
+                key={service.name}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggle(service.name)}
+                className={`flex w-full items-center gap-2 rounded-lg border p-2 text-left ${on ? "border-primary bg-primary/5" : ""}`}
+              >
+                <Photo
+                  src={service.image}
+                  alt={`${service.name} service`}
+                  className="h-10 w-10 shrink-0 rounded-md"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-medium">{service.name}</span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    {service.mins} mins · {rupee(service.price)}
+                  </span>
+                </span>
+                {on ? (
+                  <Check className="h-4 w-4 shrink-0 text-primary" />
+                ) : (
+                  <span className="shrink-0 text-base text-primary">+</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          {selected.length} selected · {rupee(total)} including fee
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button variant="outline" className="h-auto min-h-9 whitespace-normal py-2 text-xs" onClick={onSelect}>
+            Select services
+          </Button>
+          <Button
+            className="h-auto min-h-9 whitespace-normal py-2 text-xs"
+            disabled={!canConfirmAdditionalServices(selected)}
+            onClick={onConfirm}
+          >
+            Confirm services
+          </Button>
+        </div>
+        <Button variant="ghost" className="mt-1 w-full text-[11px]" onClick={onDismiss}>
+          Not now
+        </Button>
       </div>
     </div>
   );

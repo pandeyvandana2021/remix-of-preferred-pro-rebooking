@@ -10,7 +10,10 @@ export type Screen =
   | "booking"
   | "review"
   | "confirmed"
-  | "chat";
+  | "chat"
+  | "preappt"
+  | "presummary"
+  | "preconfirmed";
 export type Choice = "smart" | "pro" | "later";
 export const TIME_WINDOWS = ["9 AM–11 AM", "11 AM–1 PM", "1 PM–3 PM", "3 PM–5 PM", "5 PM–7 PM"];
 export const BOOKING_FEE = 79;
@@ -69,6 +72,10 @@ export type JourneyState = {
   chat: ChatMessage[];
   concern: Concern;
   checkin: boolean;
+  preLeadHours: number;
+  preSelection: string[];
+  preConfirmed: boolean;
+  supportChat: boolean;
 };
 export const professionalName = (id: JourneyId) => (id === "women" ? "Asha" : "Raja");
 export function initialJourney(id: JourneyId): JourneyState {
@@ -108,6 +115,10 @@ export function initialJourney(id: JourneyId): JourneyState {
     chat: [],
     concern: "none",
     checkin: false,
+    preLeadHours: 12,
+    preSelection: [],
+    preConfirmed: false,
+    supportChat: false,
   };
 }
 export function canAmendServices(hoursBefore: number): boolean {

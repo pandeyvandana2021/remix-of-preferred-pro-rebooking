@@ -7,11 +7,13 @@ import {
   Bell,
   Sparkles,
   ArrowLeft,
+  MessageCircle,
+  Clock,
+  Play,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JOURNEYS } from "@/lib/proconnect-catalogue";
 import type { JourneyId, Concern } from "@/lib/proconnect";
-import { MessageCircle } from "lucide-react";
 export const JOURNEY = [
   "Service completion",
   "Save your Preferred Pro",
@@ -112,29 +114,122 @@ export function JourneyPanel({
     </aside>
   );
 }
+
+function Choice({
+  on,
+  onClick,
+  children,
+  disabled = false,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`h-auto min-h-8 whitespace-normal px-2 py-1.5 text-[11px] ${on ? "border-primary bg-primary/10 text-primary" : ""}`}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function JourneyChoice({
+  value,
+  onChange,
+}: {
+  value: JourneyId;
+  onChange: (id: JourneyId) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {(["women", "men"] as JourneyId[]).map((id) => (
+        <Choice key={id} on={value === id} onClick={() => onChange(id)}>
+          {id === "women" ? "Women · Asha" : "Men · Raja"}
+        </Choice>
+      ))}
+    </div>
+  );
+}
+
+function DayField({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <input
+        type="range"
+        aria-label="Simulation day"
+        min={1}
+        max={90}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="min-w-0 flex-1 accent-primary"
+      />
+      <input
+        type="number"
+        aria-label="Simulation day number"
+        min={1}
+        max={90}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-8 w-16 rounded-md border px-2 text-xs outline-hidden focus:border-primary"
+      />
+    </div>
+  );
+}
+
 export function ExplainerPanel(p: {
   journey: JourneyId | null;
   saved: boolean;
   withPrefs: boolean;
-  today: number;
   next: number | null;
-  triggers: number[];
-  selected: number | null;
-  onTrigger: (day: number) => void;
-  onNext: () => void;
-  onRepeat: () => void;
-  onExpire: () => void;
+  simJourney: JourneyId;
+  onSimJourney: (id: JourneyId) => void;
+  simDay: number;
+  onSimDay: (day: number) => void;
+  simScenario: "smart" | "pro";
+  onSimScenario: (scenario: "smart" | "pro") => void;
+  simDate: string;
+  onSimDate: (value: string) => void;
+  simNote: string;
+  onTriggerRebooking: () => void;
+  onResetRebooking: () => void;
+  preJourney: JourneyId;
+  onPreJourney: (id: JourneyId) => void;
+  preHours: number;
+  onPreHours: (hours: number) => void;
+  preNote: string;
+  onTriggerPre: () => void;
+  onResetPre: () => void;
+  checkJourney: JourneyId;
+  onCheckJourney: (id: JourneyId) => void;
+  checkRaised: boolean;
+  onRaiseConcern: () => void;
+  onTriggerCheckin: () => void;
+  onResetCheckin: () => void;
+  concern: Concern;
   available: boolean;
   onAvailability: (value: boolean) => void;
   hasAppointment: boolean;
   hoursRemaining: number;
   onHours: (hours: number) => void;
-  concern: Concern;
-  checkinOpen: boolean;
-  onCheckin: () => void;
 }) {
-  const name = p.journey ? JOURNEYS[p.journey].name : "Your professional";
-  const disabled = !p.journey || !p.saved || p.today >= 90;
+  const name = JOURNEYS[p.simJourney].name;
+  const preName = JOURNEYS[p.preJourney].name;
+  const checkName = JOURNEYS[p.checkJourney].name;
   const sections = [
     {
       icon: Heart,
@@ -179,93 +274,144 @@ export function ExplainerPanel(p: {
           booking rules.
         </p>
       </section>
-      <section className="mt-5" aria-label="ProConnect Smart Notifications">
+
+      <section className="mt-5" aria-label="Smart Rebooking Notification Simulator">
         <h2 className="flex items-center gap-2 font-semibold">
-          <Bell className="h-4 w-4 text-primary" /> Smart Rebooking Notifications
+          <Bell className="h-4 w-4 text-primary" /> Smart Rebooking Simulator
         </h2>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {!p.journey
-            ? "Choose a journey to explore notifications."
-            : !p.saved
-              ? `Save ${name} with either option to try notifications.`
-              : p.today >= 90
-                ? "Preference expired · notifications stopped"
-                : `${name} saved · ${p.withPrefs ? "Smart Preferences on" : "professional only"}`}
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Test any rebooking reminder from day 1 to day 90. Simulation does not change saved
+          preferences or expiry dates.
         </p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {p.triggers.map((day, i) => (
-            <Button
-              key={day}
-              variant="outline"
-              disabled={disabled}
-              aria-pressed={p.selected === day}
-              onClick={() => p.onTrigger(day)}
-              className={`h-auto flex-col gap-1 px-2 py-2 ${p.selected === day ? "border-primary bg-primary/10 text-primary" : ""}`}
-            >
-              <span>Day {day}</span>
-              <span className="text-[10px] font-normal">
-                {["First", "Second", "Third", "Fourth"][i]} notification
-              </span>
-            </Button>
-          ))}
+        <JourneyChoice value={p.simJourney} onChange={p.onSimJourney} />
+        <p className="mt-3 text-[11px] font-medium">Notification scenario</p>
+        <div className="mt-1 grid grid-cols-1 gap-1.5">
+          <Choice on={p.simScenario === "smart"} onClick={() => p.onSimScenario("smart")}>
+            Saved with Smart Preferences
+          </Choice>
+          <Choice on={p.simScenario === "pro"} onClick={() => p.onSimScenario("pro")}>
+            Saved Preferred Pro only
+          </Choice>
         </div>
-        <div className="mt-3 flex justify-between text-xs">
-          <span className="text-muted-foreground">Today: day {p.today}</span>
-          <span>Valid until day 90</span>
+        <p className="mt-3 text-[11px] font-medium">Day after saving: {p.simDay}</p>
+        <DayField value={p.simDay} onChange={p.onSimDay} />
+        <label className="mt-2 block text-[11px] text-muted-foreground">
+          Custom date and time (optional)
+          <input
+            type="datetime-local"
+            aria-label="Custom simulation date and time"
+            value={p.simDate}
+            onChange={(e) => p.onSimDate(e.target.value)}
+            className="mt-1 h-8 w-full rounded-md border px-2 text-[11px] text-foreground outline-hidden focus:border-primary"
+          />
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button className="h-8 px-2 text-[11px]" onClick={p.onTriggerRebooking}>
+            <Play className="mr-1" /> Trigger
+          </Button>
+          <Button variant="outline" className="h-8 px-2 text-[11px]" onClick={p.onResetRebooking}>
+            <RotateCcw className="mr-1" /> Reset
+          </Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {p.saved && p.next !== null && p.today < 90
-            ? `Next notification: day ${p.next} · in ${Math.max(0, p.next - p.today)} days`
-            : "No notification pending"}
-        </p>
-        <Button className="mt-3 w-full" disabled={disabled || p.next === null} onClick={p.onNext}>
-          {p.next !== null ? `Send next · day ${p.next}` : "No more notifications"}
-        </Button>
-        <Button
-          variant="outline"
-          className="mt-2 h-auto w-full whitespace-normal py-2 text-xs"
-          disabled={disabled}
-          onClick={p.onRepeat}
-        >
-          Simulate repeat service completed
-        </Button>
-        <Button
-          variant="link"
-          className="mt-1 w-full text-xs"
-          disabled={disabled}
-          onClick={p.onExpire}
-        >
-          Skip to day 90 · expiry
-        </Button>
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          Both save options receive notifications. Repeat completion restarts the countdown at 25
-          days; original day-90 expiry never moves.
+          {p.simNote ||
+            (p.simDay >= 90
+              ? "Day 90 ends the preference period · no rebooking reminder."
+              : `Preview: ${name} · ${p.simScenario === "smart" ? "with Smart Preferences" : "professional only"} · day ${p.simDay}.`)}
+        </p>
+        <p className="mt-1 text-[10px] text-muted-foreground">
+          Demo data: {p.simJourney === "women" ? "Asha" : "Raja"} ·{" "}
+          {p.simScenario === "smart" ? "with Smart Preferences" : "Preferred Pro only"} · next
+          scheduled reminder day {p.next ?? "—"}.
         </p>
       </section>
-      <section className="mt-5 border-t pt-4" aria-label="24-Hour Post-Service Check-in">
+
+      <section className="mt-5 border-t pt-4" aria-label="Pre-Appointment Service Selection Simulator">
         <h2 className="flex items-center gap-2 font-semibold">
-          <MessageCircle className="h-4 w-4 text-primary" /> 24-Hour Post-Service Check-in
+          <Clock className="h-4 w-4 text-primary" /> Pre-Appointment Services
         </h2>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {!p.journey
-            ? "Choose a journey to explore support."
-            : p.concern === "open"
-              ? `Concern raised with ${name} · check-in scheduled in 24 hours`
-              : p.concern === "resolved"
-                ? "Concern resolved · no further follow-ups"
-                : `Sent only after the customer chats with ${name} about a concern.`}
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Simulate a confirmed appointment with no services selected, then send the notification 3 to
+          24 hours before.
         </p>
-        <Button
-          variant="outline"
-          className="mt-3 h-auto w-full whitespace-normal py-2 text-xs"
-          disabled={!p.journey || p.concern !== "open" || p.checkinOpen}
-          onClick={p.onCheckin}
-        >
-          Simulate 24 hours later
-        </Button>
+        <JourneyChoice value={p.preJourney} onChange={p.onPreJourney} />
+        <p className="mt-3 text-[11px] font-medium">
+          Appointment confirmed · no services selected
+        </p>
+        <p className="mt-2 text-[11px]">
+          Notify {p.preHours} hours before the appointment
+        </p>
+        <div className="mt-1 flex items-center gap-2">
+          <input
+            type="range"
+            aria-label="Hours before appointment"
+            min={3}
+            max={24}
+            step={1}
+            value={p.preHours}
+            onChange={(e) => p.onPreHours(Number(e.target.value))}
+            className="min-w-0 flex-1 accent-primary"
+          />
+          <input
+            type="number"
+            aria-label="Hours before appointment number"
+            min={3}
+            max={24}
+            step={1}
+            value={p.preHours}
+            onChange={(e) => p.onPreHours(Number(e.target.value))}
+            className="h-8 w-16 rounded-md border px-2 text-xs outline-hidden focus:border-primary"
+          />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button className="h-8 px-2 text-[11px]" onClick={p.onTriggerPre}>
+            <Play className="mr-1" /> Trigger
+          </Button>
+          <Button variant="outline" className="h-8 px-2 text-[11px]" onClick={p.onResetPre}>
+            <RotateCcw className="mr-1" /> Reset
+          </Button>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          {p.preNote ||
+            `${preName} · ${p.preJourney === "women" ? "beauty" : "grooming"} services · 3–24 hours before the visit.`}
+        </p>
       </section>
+
+      <section className="mt-5 border-t pt-4" aria-label="24-Hour Post-Service Check-in Simulator">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <MessageCircle className="h-4 w-4 text-primary" /> 24-Hour Check-in
+        </h2>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Sent only after the customer chats with the professional about a concern. Independent of
+          rebooking reminders.
+        </p>
+        <JourneyChoice value={p.checkJourney} onChange={p.onCheckJourney} />
+        <div className="mt-2 grid grid-cols-1 gap-1.5">
+          <Choice on={p.checkRaised} onClick={p.onRaiseConcern}>
+            {p.checkRaised ? `Concern raised with ${checkName}` : `Simulate issue with ${checkName}`}
+          </Choice>
+          <Button
+            className="h-8 px-2 text-[11px]"
+            disabled={!p.checkRaised}
+            onClick={p.onTriggerCheckin}
+          >
+            <Play className="mr-1" /> Send 24-hour check-in
+          </Button>
+          <Button variant="outline" className="h-8 px-2 text-[11px]" onClick={p.onResetCheckin}>
+            <RotateCcw className="mr-1" /> Reset
+          </Button>
+        </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {p.concern === "open"
+            ? `Concern open with ${checkName}.`
+            : p.concern === "resolved"
+              ? `Concern resolved with ${checkName} · no further follow-ups`
+              : "No customer-raised concern · no check-in is sent."}
+        </p>
+      </section>
+
       <label className="mt-4 flex items-center justify-between gap-3 border-t pt-4 text-xs">
-        <span>{name} available in preferred window</span>
+        <span>Preferred Pro available in preferred window</span>
         <input
           type="checkbox"
           aria-label="Preferred Pro available"

@@ -210,10 +210,28 @@ export const CATALOGUES: Record<JourneyId, Service[]> = {
   ],
 };
 
+export const PRE_APPOINTMENT: Record<JourneyId, { title: string; body: string }> = {
+  women: {
+    title: "Hey Vandana! Asha may be available for your upcoming beauty session tomorrow.",
+    body: "We'd love to help you make the most of your visit. Choose the services you'd like to book.",
+  },
+  men: {
+    title: "Hey! Raja may be available for your upcoming grooming session tomorrow.",
+    body: "Choose the services you'd like to book.",
+  },
+};
+
+/** Services offered in the pre-appointment selection notification, per journey. */
+export const PRE_APPOINTMENT_SERVICES: Record<JourneyId, string[]> = {
+  women: ["Classic Facial", "Hydrating Facial", "Threading", "Waxing", "Hair Spa", "Manicure"],
+  men: ["Haircut", "Beard trimming", "Haircut + Beard styling", "Head massage", "Hair wash"],
+};
+
 export const SUPPORT: Record<
   JourneyId,
   {
     opener: string;
+    preServiceOpener: string;
     reply: string;
     followUp: string;
     topics: string[];
@@ -225,6 +243,7 @@ export const SUPPORT: Record<
   women: {
     opener:
       "Hi Asha, I noticed some redness after my facial. Is there anything I should keep in mind?",
+    preServiceOpener: "Hi Asha, I have a question before my beauty appointment.",
     reply:
       "Hi! Thanks for reaching out. I can help with the aftercare guidance for your service. When did you first notice it?",
     followUp:
@@ -243,6 +262,7 @@ export const SUPPORT: Record<
   men: {
     opener:
       "Hi Raja, my haircut looks a little different after washing. Can you guide me on how to style it?",
+    preServiceOpener: "Hi Raja, I have a question before my grooming appointment.",
     reply: "Of course! I can help you with a few simple styling tips.",
     followUp:
       "Towel-dry gently, apply a small amount of styling cream and shape it with your fingers in the direction it was cut. Share a photo next time if it still doesn't sit right.",
