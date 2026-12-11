@@ -20,8 +20,21 @@ export default defineConfig({
     // default of 8080 leaves the preview waiting forever.
     server: {
       host: "::",
-      port: Number(process.env.PORT) || 8080,
+      port: Number(process.env["PORT"]) || 8080,
       strictPort: true,
     },
+    plugins: [
+      {
+        name: "disable-devtools-source-attributes",
+        enforce: "post",
+        transform(code: string, id: string) {
+          if (!id.includes("/src/") || !code.includes("data-tsd-source")) return null;
+          return {
+            code: code.replace(/,?data-tsd-source:\"[^\"]*\"/g, ""),
+            map: null,
+          };
+        },
+      },
+    ],
   },
 });
