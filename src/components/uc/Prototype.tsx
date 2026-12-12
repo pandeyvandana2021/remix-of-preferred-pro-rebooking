@@ -2122,7 +2122,7 @@ function ChatScreen({
         <div className="min-w-0">
           <h1 className="text-sm font-semibold">Expert</h1>
           <p className="text-[11px] text-muted-foreground">
-            {served ? "Service support" : "Pre-service questions"} · Quick replies
+            {j.expertise} · {served ? "Service support" : "Pre-service questions"}
           </p>
         </div>
       </div>
