@@ -2116,21 +2116,19 @@ function ChatScreen({
         <Button variant="ghost" size="icon" aria-label="Back" onClick={onBack} className="shrink-0">
           <ArrowLeft />
         </Button>
-        <Photo
-          src={j.portrait}
-          alt={`${j.name}, ${j.expertise}`}
-          className="h-9 w-9 shrink-0 rounded-full"
-        />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+          <MessageCircle className="h-4 w-4" />
+        </div>
         <div className="min-w-0">
-          <h1 className="text-sm font-semibold">{j.name}</h1>
+          <h1 className="text-sm font-semibold">Expert</h1>
           <p className="text-[11px] text-muted-foreground">
-            {j.expertise} · {served ? "Service support" : "Pre-service questions"}
+            {served ? "Service support" : "Pre-service questions"} · Quick replies
           </p>
         </div>
       </div>
       <div
         className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-secondary px-4 py-4"
-        aria-label={`Conversation with ${j.name}`}
+        aria-label="Conversation with expert"
       >
         {served ? (
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
@@ -2139,15 +2137,15 @@ function ChatScreen({
           </p>
         ) : (
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            Pre-service questions only. {j.name} has not completed a service with you yet, so there
-            is no post-service support conversation.
+            Pre-service questions only. You have not completed a service yet, so there is no
+            post-service support conversation.
           </p>
         )}
         {messages.length === 0 && (
           <p className="text-center text-xs text-muted-foreground">
             {served
-              ? `Ask ${j.name} about your recent ${id === "women" ? "beauty" : "grooming"} session.`
-              : `Ask ${j.name} a question before your appointment.`}
+                            ? `Ask expert about your recent ${id === "women" ? "beauty" : "grooming"} session.`
+              : `Ask expert a question before your appointment.` }
           </p>
         )}
         {messages.map((m, i) => (

@@ -250,7 +250,7 @@ export function ExplainerPanel(p: {
     {
       icon: MessageCircle,
       title: "Continued Support",
-      text: "Chat with your professional and receive a thoughtful follow-up when you raise a concern.",
+      text: "Chat with an expert for a quick reply, then get a thoughtful follow-up when you raise a concern.",
     },
   ];
   return (

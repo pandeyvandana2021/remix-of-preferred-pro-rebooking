@@ -242,8 +242,8 @@ export const SUPPORT: Record<
 > = {
   women: {
     opener:
-      "Hi Asha, I noticed some redness after my facial. Is there anything I should keep in mind?",
-    preServiceOpener: "Hi Asha, I have a question before my beauty appointment.",
+      "Hi, I noticed some redness after my facial. Is there anything I should keep in mind?",
+    preServiceOpener: "Hi, I have a question before my beauty appointment.",
     reply:
       "Hi! Thanks for reaching out. I can help with the aftercare guidance for your service. When did you first notice it?",
     followUp:
@@ -256,13 +256,13 @@ export const SUPPORT: Record<
       "Other service question",
     ],
     checkinTitle: "Hey Vandana! Just checking in 😊",
-    checkinBody: "Hope you're doing well. Did Asha's guidance help after your recent session?",
+    checkinBody: "Hope you're doing well. Did our expert's guidance help after your recent session?",
     positive: "Yes, I'm feeling fine",
   },
   men: {
     opener:
-      "Hi Raja, my haircut looks a little different after washing. Can you guide me on how to style it?",
-    preServiceOpener: "Hi Raja, I have a question before my grooming appointment.",
+      "Hi, my haircut looks a little different after washing. Can you guide me on how to style it?",
+    preServiceOpener: "Hi, I have a question before my grooming appointment.",
     reply: "Of course! I can help you with a few simple styling tips.",
     followUp:
       "Towel-dry gently, apply a small amount of styling cream and shape it with your fingers in the direction it was cut. Share a photo next time if it still doesn't sit right.",
@@ -275,7 +275,7 @@ export const SUPPORT: Record<
     ],
     checkinTitle: "Hey! Just checking in 😊",
     checkinBody:
-      "Hope everything is going well after your grooming session. Was Raja's guidance helpful?",
+      "Hope everything is going well after your grooming session. Was our expert's guidance helpful?",
     positive: "Yes, all good",
   },
 };
