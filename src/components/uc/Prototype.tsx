@@ -1805,11 +1805,11 @@ function ProfileScreen({
           <h3 className="text-sm font-semibold">Post-service support</h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {served
-              ? `Have a question after your session? Chat with ${professional.name}.`
-              : `Ask ${professional.name} a pre-service question. Post-service support starts after a completed service.`}
+                            ? `Have a question after your session? Chat with expert.`
+              : `Ask expert a pre-service question. Post-service support starts after a completed service.` }
           </p>
           <Button variant="outline" className="mt-3 w-full" onClick={onChat}>
-            <MessageCircle /> Chat with {professional.name}
+            <MessageCircle /> Chat with expert
           </Button>
         </section>
       </Content>
@@ -2069,7 +2069,7 @@ function PreferredCard({
         className="mt-2 h-auto min-h-10 w-full whitespace-normal py-2.5 text-xs"
         onClick={() => onCard(id, "chat")}
       >
-        <MessageCircle /> Need help after your service? Chat with {j.name}
+        <MessageCircle /> Need help after your service? Chat with expert
       </Button>
     </div>
   );
@@ -2080,14 +2080,14 @@ function SupportCard({ id, onChat }: { id: JourneyId; onChat: () => void }) {
     <section className="rounded-lg border p-3" aria-label="Need help after your service?">
       <p className="text-sm font-semibold">Need help after your service?</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Have a question or need guidance after your session? Connect with your professional.
+        Have a question or need guidance after your session? Connect with your expert.
       </p>
       <Button
         variant="outline"
         className="mt-3 h-auto min-h-9 w-full py-2 text-xs"
         onClick={onChat}
       >
-        <MessageCircle /> Chat with {j.name}
+        <MessageCircle /> Chat with expert
       </Button>
     </section>
   );
