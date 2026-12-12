@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Clock,
   Play,
+  ArrowDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JOURNEYS } from "@/lib/proconnect-catalogue";
@@ -254,6 +255,34 @@ export function ExplainerPanel(p: {
   ];
   return (
     <aside className="explainer-panel text-sm">
+      <section
+        className="mb-5 rounded-lg border border-primary/40 bg-primary/5 p-3"
+        aria-label="Message trigger simulators"
+      >
+        <p className="flex items-center gap-1.5 text-xs font-semibold">
+          <ArrowDown className="h-3.5 w-3.5 shrink-0 text-primary" />
+          3 message triggers are below
+        </p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          Scroll down to test them, or jump to one:
+        </p>
+        <div className="mt-2 grid grid-cols-1 gap-1.5">
+          {[
+            { href: "#sim-rebooking", label: "Smart Rebooking" },
+            { href: "#sim-pre-appointment", label: "Pre-Appointment Services" },
+            { href: "#sim-checkin", label: "24-Hour Check-in" },
+          ].map(({ href, label }) => (
+            <a
+              key={href}
+              href={href}
+              className="flex items-center justify-between gap-2 rounded-md border bg-background px-2 py-1.5 text-[11px] font-medium hover:border-primary hover:text-primary"
+            >
+              {label}
+              <ArrowDown className="h-3 w-3 shrink-0" />
+            </a>
+          ))}
+        </div>
+      </section>
       <h2 className="text-lg font-semibold">How ProConnect Works</h2>
       <div className="mt-4 space-y-4">
         {sections.map(({ icon: Icon, title, text }) => (
@@ -275,7 +304,11 @@ export function ExplainerPanel(p: {
         </p>
       </section>
 
-      <section className="mt-5" aria-label="Smart Rebooking Notification Simulator">
+      <section
+        id="sim-rebooking"
+        className="mt-5 scroll-mt-4"
+        aria-label="Smart Rebooking Notification Simulator"
+      >
         <h2 className="flex items-center gap-2 font-semibold">
           <Bell className="h-4 w-4 text-primary" /> Smart Rebooking Simulator
         </h2>
@@ -326,7 +359,11 @@ export function ExplainerPanel(p: {
         </p>
       </section>
 
-      <section className="mt-5 border-t pt-4" aria-label="Pre-Appointment Service Selection Simulator">
+      <section
+        id="sim-pre-appointment"
+        className="mt-5 scroll-mt-4 border-t pt-4"
+        aria-label="Pre-Appointment Service Selection Simulator"
+      >
         <h2 className="flex items-center gap-2 font-semibold">
           <Clock className="h-4 w-4 text-primary" /> Pre-Appointment Services
         </h2>
@@ -377,7 +414,11 @@ export function ExplainerPanel(p: {
         </p>
       </section>
 
-      <section className="mt-5 border-t pt-4" aria-label="24-Hour Post-Service Check-in Simulator">
+      <section
+        id="sim-checkin"
+        className="mt-5 scroll-mt-4 border-t pt-4"
+        aria-label="24-Hour Post-Service Check-in Simulator"
+      >
         <h2 className="flex items-center gap-2 font-semibold">
           <MessageCircle className="h-4 w-4 text-primary" /> 24-Hour Check-in
         </h2>

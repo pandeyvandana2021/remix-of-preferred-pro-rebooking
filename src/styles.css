@@ -156,6 +156,8 @@
   }
 }
 
+html { scroll-behavior: smooth; }
+
 .proconnect-layout {
   display: grid;
   grid-template-columns: 235px minmax(0, 390px) 300px;
